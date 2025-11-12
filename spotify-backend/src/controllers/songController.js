@@ -1,0 +1,64 @@
+import { v2 as cloudinary } from "cloudinary";
+import Song from "../models/Song.js";
+
+const addSong = async (req, res) => {
+  try {
+    const { name, desc, album } = req.body;
+    const audioFile = req.files?.audio?.[0];
+    const imageFile = req.files?.image?.[0];
+
+    if (!audioFile || !imageFile) {
+      return res.status(400).json({ success: false, message: "Audio or image missing" });
+    }
+
+    // Upload files to Cloudinary
+    const audioUpload = await cloudinary.uploader.upload(audioFile.path, { resource_type: "video" });
+    const imageUpload = await cloudinary.uploader.upload(imageFile.path, { resource_type: "image" });
+
+    const duration = `${Math.floor(audioUpload.duration / 60)}:${Math.floor(audioUpload.duration % 60)}`;
+
+    const songData = {
+      name,
+      desc,
+      album,
+      image: imageUpload.secure_url,
+      file: audioUpload.secure_url,
+      duration,
+    };
+
+    const song = new Song(songData);
+    await song.save();
+
+    console.log("🎵 Song Added:", song.name);
+
+    // ✅ Use status 200 for Axios compatibility
+    res.status(200).json({ success: true, message: "Song Added" });
+
+  } catch (error) {
+    console.log("❌ Failed at addSong:", error);
+    res.status(400).json({ success: false, message: "Song Add Failed" });
+  }
+};
+
+const listSong = async (req, res) => {
+  try {
+    const allSongs = await Song.find({});
+    res.status(200).json({ success: true, songs: allSongs });
+  } catch (error) {
+    console.log("❌ Failed at listSong:", error);
+    res.status(400).json({ success: false, message: "Song List Failed" });
+  }
+};
+
+const removeSong = async (req, res) => {
+  try {
+    const { id } = req.params;
+    await Song.findByIdAndDelete(id);
+    res.status(200).json({ success: true, message: "Song removed successfully" });
+  } catch (error) {
+    console.log("❌ Failed at removeSong:", error);
+    res.status(400).json({ success: false, message: "Song remove failed" });
+  }
+};
+
+export { addSong, listSong, removeSong };
